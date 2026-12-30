@@ -20,9 +20,6 @@ canvas{display:block;width:100%;border-radius:4px}
 #login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(#9fd0e8,#d8ecdf 48%,#5f9138 48.2%,#3f6d28)}
 #login form{width:min(620px,100%);background:#fffaf0;border-radius:10px;padding:clamp(20px,4vw,36px);display:grid;gap:18px;box-shadow:0 10px 0 #2d4d1c}
 h1{font-size:clamp(32px,6vw,46px)}
-.teams{display:grid;gap:8px;border:0;padding:0;margin:0}.teams legend{font-weight:700;padding:0 0 6px}
-.teams label{display:flex;gap:12px;align-items:center;min-height:48px;padding:6px 14px;border:2px solid #d9ccb2;border-radius:6px;font-weight:700;cursor:pointer}
-.teams label:has(:checked){border-color:#1b130c;background:#fff}.teams input{width:20px;min-height:20px;accent-color:#1b130c}
 .dot{width:18px;height:18px;border-radius:50%;border:2px solid #1b130c;flex:none}
 header{background:#1b130c;color:#fff;padding:12px max(16px,3vw);display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center}
 header h1{font-size:24px;margin-right:auto;display:flex;gap:10px;align-items:center}
@@ -52,7 +49,7 @@ th,td{text-align:right;padding:6px 10px;border-bottom:1px solid #dccfb6}th{posit
 <div id="login"><form id="lf"><h1>SP prospecting game</h1>
 <p>Somewhere under a 40 by 40 meter patch of grass is a copper boulder. You have <b id="bud"></b>, a van and up to three field trips to find it.</p>
 <label><b>Site word from your instructor</b><input id="word" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-<fieldset class="teams"><legend>Your team</legend><div id="tl" style="display:grid;gap:8px"></div></fieldset>
+<label><b>Your team name</b><input id="tn" autocomplete="off" spellcheck="false" maxlength="30" required></label>
 <p class="err" id="le" role="alert" hidden></p><button>Start prospecting</button>
 <p style="font-size:15px">Use one laptop per team. To try it out first, type the word practice.</p></form></div>
 <div id="game" hidden>
@@ -81,12 +78,11 @@ const SITE=40, BUDGET=1500, COST_READ=40, COST_TRIP=100, MAX_TRIPS=3, COST_KIT=2
 const NOISE=[10,2]; // one-sigma noise on a whole M-N reading: van set, new set
 const DRIFT=[.5,.1]; // steady drift between the two electrodes, mV per reading, fresh each trip
 const HIT=2; // a pin this close to the center counts as finding the ore
-const TEAMS=[
- {id:'Az',name:'Azurite Exploration',c:'#2f6bff'},
- {id:'Bo',name:'Bornite Bandits',c:'#c04be0'},
- {id:'Ch',name:'Chalcopyrite & Co.',c:'#ffd21f'},
- {id:'Cu',name:'Cuprite Collective',c:'#ef3b36'},
- {id:'Ma',name:'Malachite Mining',c:'#12e0c0'}];
+/* Teams type their own name. The color and the two-letter tag come from it; the projector page sorts out any clashes. */
+const COLORS=['#2f6bff','#c04be0','#ffd21f','#ef3b36','#12e0c0','#ff8c1a','#ffffff','#ff9ed2'];
+const cleanTeam=n=>[...n.normalize('NFC').replace(/\s+/g,' ').trim()].slice(0,30).join('').trim(),teamKey=n=>cleanTeam(n).toLowerCase();
+const colorOf=n=>hash('color|'+teamKey(n))%5;
+const tagOf=n=>{const w=cleanTeam(n).replace(/^the /i,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean),a=[...(w[0]||'?')];return(w[1]?a[0].toUpperCase()+[...w[1]][0].toUpperCase():a[0].toUpperCase()+(a[1]||'').toLowerCase())};
 const KM=[8,11], ERT=[10,20,30], GPR=[10,20,30], owns=(b,id)=>b.includes(id)||/^ert\d/.test(id)&&b.includes('ertall');
 const DATA=[
  {id:'mag',name:'Magnetometer walk',cost:150,what:'Total magnetic field over the whole site, on north to south lines ~2 m apart.'},
@@ -117,32 +113,32 @@ const pot=(s,x,y)=>-s.p*s.h**3/((x-s.x)**2+(y-s.y)**2+s.h**2)**1.5;
 const V=(g,x,y)=>pot(g.ore,x,y)+pot(g.drum,x,y);
 /* i counts readings across all trips, so a page reload gives the same numbers. */
 /* k is the reading's place in its trip. In leapfrog the two electrodes swap ends every reading, so the drift changes sign. */
-const drift=(word,team,trip,k,t)=>(rng(hash(cleanWord(word)+'|drift|'+team+'|'+trip))()<.5?-1:1)*DRIFT[t.kit]*k*(t.m===3&&k%2?-1:1);
-const reading=(g,word,team,i,q,kit)=>V(g,q[2],q[3])-V(g,q[0],q[1])+NOISE[kit]*gauss(rng(hash(cleanWord(word)+'|'+team+'|'+i+'|'+q)));
+const drift=(word,team,trip,k,t)=>(rng(hash(cleanWord(word)+'|drift|'+teamKey(team)+'|'+trip))()<.5?-1:1)*DRIFT[t.kit]*k*(t.m===3&&k%2?-1:1);
+const reading=(g,word,team,i,q,kit)=>V(g,q[2],q[3])-V(g,q[0],q[1])+NOISE[kit]*gauss(rng(hash(cleanWord(word)+'|'+teamKey(team)+'|'+i+'|'+q)));
 /* Results code: team, pin, purchases and electrode positions, packed and scrambled with the site word. */
 const METHODS=['no method','base rover','gradient','leapfrog'];
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',B57=BigInt(ABC.length);
 function encode(word,s){
  const L=[],put=(v,b)=>L.push([BigInt(v),BigInt(b)]),pt=(x,y)=>{put(half(x)*2,81);put(half(y)*2,81)};
- put(s.team,5);pt(...s.pin);put(DATA.reduce((m,d,i)=>m|(s.bought.includes(d.id)?1<<i:0),0),256);put(s.trips.length,4);
+ const nm=new TextEncoder().encode(cleanTeam(s.team));put(nm.length,128);for(const b of nm)put(b,256);pt(...s.pin);put(DATA.reduce((m,d,i)=>m|(s.bought.includes(d.id)?1<<i:0),0),256);put(s.trips.length,4);
  for(const t of s.trips){put(t.kit,2);put(t.m,4);put(t.q.length,64);let p='0,0';for(const q of t.q){const k=q[0]+','+q[1];put(k===p?1:0,2);if(k!==p)pt(q[0],q[1]);pt(q[2],q[3]);p=k}}
  let n=1n;while(L.length){const[v,b]=L.pop();n=n*b+v}
  let by=[];while(n){by.unshift(Number(n&255n));n>>=8n}
  const ck=hash(cleanWord(word)+by.join());by.push(ck&255,ck>>>8&255);
  const r=rng(hash('code|'+cleanWord(word)));by=by.map(b=>b^Math.floor(r()*256));
  let m=1n;for(const b of by)m=m<<8n|BigInt(b);let o='';while(m){o=ABC[Number(m%B57)]+o;m/=B57}
- return'SP-'+TEAMS[s.team].id+'-'+o;
+ return'SP-'+o;
 }
 function decode(word,code){
  try{
- const mm=/^SP-(..)-(\w+)$/.exec(code.trim());if(!mm)return null;
- let m=0n;for(const ch of mm[2]){const k=ABC.indexOf(ch);if(k<0)return null;m=m*B57+BigInt(k)}
+ const mm=/^SP-(\w+)$/.exec(code.trim());if(!mm)return null;
+ let m=0n;for(const ch of mm[1]){const k=ABC.indexOf(ch);if(k<0)return null;m=m*B57+BigInt(k)}
  let by=[];while(m>1n){by.unshift(Number(m&255n));m>>=8n}
  const r=rng(hash('code|'+cleanWord(word)));by=by.map(b=>b^Math.floor(r()*256));
  const c1=by.pop(),c0=by.pop(),ck=hash(cleanWord(word)+by.join());if((ck&255)!==c0||(ck>>>8&255)!==c1)return null;
  let n=0n;for(const b of by)n=n<<8n|BigInt(b);
  const get=b=>{const v=n%BigInt(b);n/=BigInt(b);return Number(v)},pt=()=>[get(81)/2,get(81)/2];
- const s={team:get(5),pin:pt()},bits=get(256);s.bought=DATA.filter((d,i)=>bits>>i&1).map(d=>d.id);s.trips=[];
+ const nm=Uint8Array.from({length:get(128)},()=>get(256)),s={team:new TextDecoder().decode(nm),pin:pt()},bits=get(256);s.bought=DATA.filter((d,i)=>bits>>i&1).map(d=>d.id);s.trips=[];
  for(let k=get(4);k--;){const t={kit:get(2),m:get(4),q:[]};let p=[0,0];for(let j=get(64);j--;){if(!get(2))p=pt();t.q.push([...p,...pt()])}s.trips.push(t)}
  return n===1n?s:null;
  }catch(e){return null}
@@ -172,7 +168,7 @@ function electrodes(M,qs,col,o={}){const{g,X,Y,s}=M,R=o.r||Math.max(4,s*.38);g.g
  for(const q of qs){g.fillStyle=o.hollow?'#fff':col;g.strokeStyle=o.hollow?col:'#1b130c';g.beginPath();g.arc(X(q[2]),Y(q[3]),R,0,7);g.fill();g.stroke()}g.globalAlpha=1}
 function pin(M,x,y,col,label){const{g,X,Y,w}=M,k=Math.max(13,w/42),a=X(x),b=Y(y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(a+k*.35,b,k*.6,k*.2,0,0,7);g.fill();
  g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.moveTo(a,b);g.bezierCurveTo(a-k*.2,b-k*.9,a-k,b-k*1.1,a-k,b-k*1.9);g.arc(a,b-k*1.9,k,Math.PI,0);g.bezierCurveTo(a+k,b-k*1.1,a+k*.2,b-k*.9,a,b);g.stroke();g.fill();
- g.font=`800 ${k}px Overpass,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col==='#ffd21f'||col==='#12e0c0'?'#1b130c':'#fff';g.fillText(label,a,b-k*1.82)}
+ g.font=`800 ${k}px Overpass,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=/^#(2f6bff|c04be0|ef3b36)$/.test(col)?'#fff':'#1b130c';g.fillText(label,a,b-k*1.82)}
 function dig(M,p,R){const{g,X,Y,s}=M,r=rng(3);g.fillStyle='#4a3322';g.strokeStyle='#2b1c11';g.lineWidth=3;g.beginPath();for(let i=0;i<=26;i++){const t=i/26*6.283,q=R*s*(i%26?1+.13*(r()-.5):1);g.lineTo(X(p.x)+q*Math.cos(t),Y(p.y)+q*Math.sin(t))}g.closePath();g.fill();g.stroke()}
 function boulder(M,p){const{g,X,Y,s}=M;dig(M,p,p.rad*1.5);const a=X(p.x),b=Y(p.y),R=p.rad*s;g.save();g.beginPath();[1,.93,1.04,.95,1.02,.9,1,.96,1.05].forEach((k,i)=>{const t=i/9*6.283;g.lineTo(a+R*k*Math.cos(t),b+R*k*Math.sin(t))});g.closePath();const q=g.createLinearGradient(a-R,b-R,a+R,b+R);q.addColorStop(0,'#ffb27a');q.addColorStop(.5,'#c96a35');q.addColorStop(1,'#6f3114');g.fillStyle=q;g.fill();g.clip();
  g.fillStyle='#2f9d7c';for(const[x,y,r]of[[-.5,.35,.33],[.35,-.45,.24],[.55,.5,.3],[-.1,-.1,.13]]){g.beginPath();g.ellipse(a+x*R,b+y*R,r*R,r*R*.6,.6,0,7);g.fill()}g.restore()}
@@ -198,16 +194,16 @@ lab(e[0],e[1],'S','#ff9ad5');lab(e[2],e[3],'S′','#ff9ad5');
 const $=i=>document.getElementById(i),usd=n=>'$'+n.toLocaleString('en-US');
 let S=null,G=null,view=0,ticket='',tap=null;
 const D={pairs:'',px:'',py:''},F=Object.keys(D);
-const key=(w,t)=>'spgame4|'+w+'|'+t,ls=(k,v)=>{try{return v===undefined?JSON.parse(localStorage.getItem(k)):localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
-const save=()=>{for(const f of F)D[f]=$(f).value;if(S){S.draft={...D};ls(key(S.word,S.team),S);ls('spgame4|last',{word:S.word,team:S.team})}};
+const key=(w,t)=>'spgame5|'+w+'|'+teamKey(t),ls=(k,v)=>{try{return v===undefined?JSON.parse(localStorage.getItem(k)):localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const save=()=>{for(const f of F)D[f]=$(f).value;if(S){S.draft={...D};ls(key(S.word,S.team),S);ls('spgame5|last',{word:S.word,team:S.team})}};
 const readings=()=>S.trips.reduce((n,t)=>n+t.q.length,0);
 const money=()=>BUDGET-S.kit*COST_KIT-DATA.reduce((n,d)=>n+(S.bought.includes(d.id)?d.cost:0),0)-S.trips.length*COST_TRIP-readings()*COST_READ;
 /* One reading per line: N x, N y, M x, M y, with or without brackets. */
 function plan(){const q=[];let r=0,e='';$('pairs').value.split('\n').forEach((l,i)=>{if(e||!/[^\s,;()[\]]/.test(l)||/^\s*N\s+M\s*$/i.test(l))return;const t=l.replace(/[[\](),;]/g,' ').trim().split(/\s+/).map(Number);
  if(t.some(v=>!isFinite(v)))e=`I can't read line ${i+1}. Write it like [0, 5] [0, 10].`;else if(t.length!==4)e=`Line ${i+1} has ${t.length} number${t.length===1?'':'s'}. It needs four, an x and y for N, then an x and y for M.`;
  else if(t.some(v=>v<0||v>SITE))e=`Line ${i+1} is off the site. Stay between 0 and ${SITE}.`;else{const h=t.map(half);if(h.some((v,k)=>v!==t[k]))r=1;if(h[0]===h[2]&&h[1]===h[3])e=`Line ${i+1} has N and M in the same hole, so it would only measure noise.`;q.push(h)}});return{q,e,r}}
-function draw(){if(!S)return;const M=siteMap($('map')),c=TEAMS[S.team].c;if(view)dataMap(M,G,S.bought);for(const t of S.trips)electrodes(M,t.q,c);if(!S.pin&&S.trips.length<MAX_TRIPS)electrodes(M,plan().q,'#1b130c',{hollow:1});
- const p=S.pin||[$('px').value,$('py').value].map(v=>v.trim()===''?NaN:+v);if(p.every(v=>v>=0&&v<=SITE)){if(!S.pin)M.g.globalAlpha=.75;pin(M,p[0],p[1],c,TEAMS[S.team].id);M.g.globalAlpha=1}}
+function draw(){if(!S)return;const M=siteMap($('map')),c=COLORS[colorOf(S.team)];if(view)dataMap(M,G,S.bought);for(const t of S.trips)electrodes(M,t.q,c);if(!S.pin&&S.trips.length<MAX_TRIPS)electrodes(M,plan().q,'#1b130c',{hollow:1});
+ const p=S.pin||[$('px').value,$('py').value].map(v=>v.trim()===''?NaN:+v);if(p.every(v=>v>=0&&v<=SITE)){if(!S.pin)M.g.globalAlpha=.75;pin(M,p[0],p[1],c,tagOf(S.team));M.g.globalAlpha=1}}
 const MT=['Squares are N, circles are M. Hollow ones are planned, solid ones are measured. Distances are in meters, x to the east and y to the north.','Where other companies have already worked. E1 to E3 are ERT lines, G1 to G3 are radar lines, S to S′ is part of a regional seismic line that carries on for kilometers past the site, and the thin lines are the mag walk. Dashed means you haven\'t bought it.'];
 function show(v){view=v;$('v0').setAttribute('aria-pressed',!v);$('v1').setAttribute('aria-pressed',!!v);$('mapt').textContent=MT[v];draw()}
 function check(){const p=plan(),n=p.q.length,cost=COST_TRIP+n*COST_READ,afford=n&&!p.e&&n<64&&cost<=money(),ok=afford&&S.m;$('pm').className=p.e||n&&!afford?'err':'';
@@ -216,7 +212,7 @@ function check(){const p=plan(),n=p.q.length,cost=COST_TRIP+n*COST_READ,afford=n
 /* Spending takes two presses, since it can't be undone. */
 function disarm(b){b.classList.remove('arm');clearTimeout(b.tm)}
 function twice(b,t,f){if(b.classList.contains('arm')){disarm(b);f();return}const old=b.textContent;b.classList.add('arm');b.textContent=t;b.tm=setTimeout(()=>{disarm(b);b.textContent=old},5000)}
-function render(){const T=TEAMS[S.team],m=money(),left=MAX_TRIPS-S.trips.length,over=!!S.pin;$('hd').style.background=T.c;$('hn').textContent=T.name;$('hm').textContent=usd(m);$('ht').textContent=left;$('hr').textContent=readings();$('reset').hidden=S.word!=='practice';
+function render(){const m=money(),left=MAX_TRIPS-S.trips.length,over=!!S.pin;$('hd').style.background=COLORS[colorOf(S.team)];$('hn').textContent=S.team;$('hm').textContent=usd(m);$('ht').textContent=left;$('hr').textContent=readings();$('reset').hidden=S.word!=='practice';
  const shut=over;$('shop').hidden=shut;$('plan').hidden=shut||!left||m<COST_TRIP+COST_READ;$('ph').textContent=`Plan trip ${S.trips.length+1} of ${MAX_TRIPS}`;
  $('tk').hidden=!ticket;$('tk').textContent=ticket;
  const it=(id,n,c,w,got)=>`<div class="item"><h3>${n}</h3>${got?`<span class="got">${got}</span>`:`<button class="alt" data-buy="${id}" ${c>m?'disabled':''}>${c?usd(c):'FREE 99'}</button>`}<p>${w}</p></div>`;
@@ -231,11 +227,11 @@ const fig=k=>`<svg viewBox="0 0 280 216" role="img" aria-label="${METHODS[k]} el
  const mv=[0,1].filter(j=>was[j]!==p[j]).map(j=>`<rect x="${X(was[j])-9}" y="${y-13}" width="18" height="26" rx="3" fill="none" stroke="#1b130c" stroke-dasharray="3 3"/>`).join('');
  return`<rect x="0" y="${y+4}" width="280" height="14" fill="#8a5a3a"/>${mv}<path d="M${X(a)} ${y-13}V${y-30}H${X(b)}V${y-13}" fill="none" stroke="#1b130c" stroke-width="1.5"/><circle cx="${m}" cy="${y-30}" r="12" fill="#fff" stroke="#1b130c" stroke-width="1.5"/><text x="${m}" y="${y-25.5}">V${r+1}</text>${el(p[0],'#ff9a4d','A')}${el(p[1],'#8fc1ff','B')}`}).join('')+'</svg>';
 for(const f of document.querySelectorAll('.fig'))f.innerHTML=fig(+f.dataset.f);
-$('bud').textContent=usd(BUDGET);$('tl').innerHTML=TEAMS.map((t,i)=>`<label><input type="radio" name="team" id="t${i}" value="${i}"><i class="dot" style="background:${t.c}"></i>${t.name.replace('&','&amp;')}</label>`).join('');
-$('lf').addEventListener('submit',e=>{e.preventDefault();const w=cleanWord($('word').value),t=document.querySelector('[name=team]:checked');$('le').hidden=!!(w&&t);$('le').textContent=!w?'Type the site word first.':'Choose your team.';if(w&&t)open(w,+t.value)});
-$('out').addEventListener('click',()=>{save();S=null;ls('spgame4|last',null);$('game').hidden=true;$('login').hidden=false});
+$('bud').textContent=usd(BUDGET);
+$('lf').addEventListener('submit',e=>{e.preventDefault();const w=cleanWord($('word').value),t=cleanTeam($('tn').value);$('le').hidden=!!(w&&t);$('le').textContent=!w?'Type the site word first.':'Type a team name.';if(w&&t)open(w,t)});
+$('out').addEventListener('click',()=>{save();S=null;ls('spgame5|last',null);$('game').hidden=true;$('login').hidden=false});
 $('reset').addEventListener('click',()=>twice($('reset'),'Press again to reset',()=>{const{word,team}=S;$('reset').textContent='Reset practice';ls(key(word,team),null);open(word,team)}));
-$('items').addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(!b)return;const id=b.dataset.buy;twice(b,DATA.find(d=>d.id===id)?.cost===0?'Take it?':'Buy it?',()=>{const d=DATA.find(d=>d.id===id);if((d?d.cost:COST_KIT)>money()||owns(S.bought,id))return;if(id==='kit'){S.kit=1;ticket=''}else{S.bought.push(id);ticket=`Show this to your instructor to collect your printout: ${d.name}, for ${TEAMS[S.team].name}`}save();render()})});
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(!b)return;const id=b.dataset.buy;twice(b,DATA.find(d=>d.id===id)?.cost===0?'Take it?':'Buy it?',()=>{const d=DATA.find(d=>d.id===id);if((d?d.cost:COST_KIT)>money()||owns(S.bought,id))return;if(id==='kit'){S.kit=1;ticket=''}else{S.bought.push(id);ticket=`Show this to your instructor to collect your printout: ${d.name}, for ${S.team}`}save();render()})});
 $('go').addEventListener('click',()=>twice($('go'),'Press again to go. You can\'t change it after.',()=>{const p=plan();if(p.e||!p.q.length||!S.m||S.trips.length>=MAX_TRIPS||COST_TRIP+p.q.length*COST_READ>money())return check();S.trips.push({kit:S.kit,m:S.m,q:p.q});ticket='';$('pairs').value='';for(const r of document.getElementsByName('meth'))r.checked=false;S.m=0;save();render();$('log').scrollIntoView({block:'nearest'})}));
 for(const f of F)$(f).addEventListener('input',()=>{save();f==='pairs'?check():draw()});
 for(const r of document.getElementsByName('meth'))r.addEventListener('change',()=>{S.m=+r.value;save();check()});
@@ -245,6 +241,6 @@ $('place').addEventListener('click',()=>{const p=[$('px').value,$('py').value].m
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText($('code').textContent).then(()=>$('cm').textContent='Copied',()=>{getSelection().selectAllChildren($('code'));$('cm').textContent='Select the code and copy it by hand'}));
 const mro=new ResizeObserver(draw);mro.observe($('map'));document.fonts?.ready.then(draw);
 window.claude?.hot?.snapshot(()=>S?{word:S.word,team:S.team,S}:{});
-const boot=d=>{if(d?.S)ls(key(d.word,d.team),d.S);const l=d?.S?d:ls('spgame4|last');if(l)open(l.word,l.team)};
+const boot=d=>{if(d?.S)ls(key(d.word,d.team),d.S);const l=d?.S?d:ls('spgame5|last');if(l)open(l.word,l.team)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 }</script></body></html>
