@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>SP prospecting game</title>
+<meta name="claude:search" content="A classroom prospecting game about self-potential surveys. Each team logs in, plans field trips on a patch of grass by typing N and M electrode positions, gets voltage readings, spends a budget on electrodes and other companies' data shown on a map, then pins the ore and copies a results code. A geophysics lab simulator with a green lawn map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
+<style>*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;color-scheme:light;background:#33251a;color:#1b130c;font:16px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:800;text-wrap:balance}h2{font-size:22px}h3{font-size:17px}p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:#f26a1b;color:#1b130c;font-weight:800;cursor:pointer}
+button:hover{background:#ff8238}button.alt{background:#eadfc9}button.alt:hover{background:#dfd0b2}button:disabled{background:#d9d2c4;color:#6b6255;cursor:default}
+button.arm{background:#1b130c;color:#fff}
+input,textarea{width:100%;min-height:44px;padding:8px 10px;border:2px solid #8b7a62;border-radius:6px;background:#fff}
+:focus-visible{outline:3px solid #0a58ca;outline-offset:2px}
+canvas{display:block;width:100%;border-radius:4px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.err{color:#a31515;font-weight:700}
+
+#login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(#9fd0e8,#d8ecdf 48%,#5f9138 48.2%,#3f6d28)}
+#login form{width:min(620px,100%);background:#fffaf0;border-radius:10px;padding:clamp(20px,4vw,36px);display:grid;gap:18px;box-shadow:0 10px 0 #2d4d1c}
+h1{font-size:clamp(32px,6vw,46px)}
+.teams{display:grid;gap:8px;border:0;padding:0;margin:0}.teams legend{font-weight:700;padding:0 0 6px}
+.teams label{display:flex;gap:12px;align-items:center;min-height:48px;padding:6px 14px;border:2px solid #d9ccb2;border-radius:6px;font-weight:700;cursor:pointer}
+.teams label:has(:checked){border-color:#1b130c;background:#fff}.teams input{width:20px;min-height:20px;accent-color:#1b130c}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid #1b130c;flex:none}
+header{background:#1b130c;color:#fff;padding:12px max(16px,3vw);display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center}
+header h1{font-size:24px;margin-right:auto;display:flex;gap:10px;align-items:center}
+header b{font-size:26px;display:block;line-height:1.1}header span{font-size:14px}
+header button{background:#4a3a2b;color:#fff}header button:hover{background:#65503c}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:20px max(16px,3vw) 60px;max-width:1500px;margin:auto;align-items:start}
+.mapbox{position:sticky;top:16px;color:#fff}.mapbox p{font-size:15px;padding-top:8px}
+section{background:#fffaf0;border-radius:8px;padding:20px;display:grid;gap:14px;margin-bottom:16px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding-top:12px;border-top:1px solid #dccfb6}
+.item p{font-size:15px}.item button{grid-row:span 2;min-width:92px}
+.item .got{grid-row:span 2;font-weight:800;color:#2f6a1c}
+.vec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}.vec label{font-weight:800}
+.vec input{font-variant-numeric:tabular-nums}
+.ticket{background:#ffd21f;padding:14px 16px;border-radius:6px;font-weight:700}
+.scroll{overflow-x:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid #dccfb6}th{position:sticky;top:0;background:#fffaf0;border-bottom:2px solid #1b130c}td:last-child{font-weight:800}
+.tabs{margin-bottom:10px}.tabs button{background:#5a4633;color:#fff}.tabs button[aria-pressed=true]{background:#fffaf0;color:#1b130c}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#code{font-weight:700;overflow-wrap:anywhere;background:#1b130c;color:#fff;padding:14px;border-radius:6px;user-select:all}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.mapbox{position:static}}
+</style></head><body>
+<div id="login"><form id="lf"><h1>SP prospecting game</h1>
+<p>Somewhere under a 40 by 40 metre patch of grass is a copper boulder. You have <b id="bud"></b>, a van and up to three field trips to find it.</p>
+<label><b>Site word from your instructor</b><input id="word" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+<fieldset class="teams"><legend>Your team</legend><div id="tl" style="display:grid;gap:8px"></div></fieldset>
+<p class="err" id="le" role="alert" hidden></p><button>Start prospecting</button>
+<p style="font-size:15px">Use one laptop per team. To try it out first, type the word practice.</p></form></div>
+<div id="game" hidden>
+<header><h1><i class="dot" id="hd"></i><span id="hn" style="font-size:inherit"></span></h1><span><b class="num" id="hm"></b>left to spend</span><span><b class="num" id="ht"></b>trips left</span><span><b class="num" id="hr"></b>readings taken</span><button id="reset" hidden>Reset practice</button><button id="out">Log out</button></header>
+<main><div class="mapbox"><div class="row tabs" role="group" aria-label="Map view"><button id="v0" aria-pressed="true">Your survey</button><button id="v1" aria-pressed="false">Existing data</button></div><canvas id="map" role="img" aria-label="Site map, 40 by 40 metres"></canvas><p id="mapt">Squares are N, circles are M. Hollow ones are planned, solid ones are measured.</p></div>
+<div>
+<section id="brief"><h2>What you know</h2><p>The boulder is about 2 m in radius, and its center is about 4 m down. Treat it as a buried vertical dipole. Straight above it, with N far away, you'd expect about −50 mV. There may be other things in the ground too.</p><p>Every reading is V(M) − V(N), so where you put N matters as much as M.</p></section>
+<section id="shop"><h2>Before you drive out</h2><div id="tk" hidden class="ticket" role="status"></div>
+<div id="items" style="display:grid;gap:12px"></div></section>
+<section id="plan"><h2 id="ph"></h2><p>List your electrode positions in metres. The first N goes with the first M, the second with the second, and so on. A single number is used for every reading, and 0:10:40 means 0, 10, 20, 30, 40.</p>
+<div class="vec"><label for="nx">N x</label><input id="nx" autocomplete="off"><label for="ny">N y</label><input id="ny" autocomplete="off"><label for="mx">M x</label><input id="mx" autocomplete="off"><label for="my">M y</label><input id="my" autocomplete="off"></div>
+<p id="pm" role="status"></p><button id="go"></button></section>
+<section id="log" hidden><h2>Your readings</h2><p>Plot these on your graph paper as you go.</p><div class="scroll"><table><thead><tr><th>Trip</th><th>N (x, y)</th><th>M (x, y)</th><th>mV</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section id="pinbox"><h2>Pin the ore</h2><div id="pinform" style="display:grid;gap:14px"><p>Tap the grass or type where the centre of the boulder is. Placing your pin ends your fieldwork.</p><div class="two"><label><b>Pin x</b><input id="px" inputmode="decimal" autocomplete="off"></label><label><b>Pin y</b><input id="py" inputmode="decimal" autocomplete="off"></label></div><p class="err" id="pe" role="alert" hidden></p><button id="place">Place our pin</button></div>
+<div id="done" hidden style="display:grid;gap:14px"><p>Your pin is at <b id="pp"></b>. Send this results code to your instructor.</p><div id="code"></div><div class="row"><button id="copy">Copy code</button><button id="move" class="alt">Move our pin</button><span id="cm" role="status"></span></div></div></section>
+</div></main></div>
+<script>{/* Shared by the team page, the projector page and the printouts. Distances in metres, voltages in millivolts. */
+const SITE=40, BUDGET=1500, COST_READ=40, COST_TRIP=100, MAX_TRIPS=3, COST_KIT=200, MAX_READ=36;
+const NOISE=[10,2]; // one-sigma noise on a whole M-N reading: van set, new set
+const TEAMS=[
+ {id:'Az',name:'Azurite Exploration',c:'#2f6bff'},
+ {id:'Bo',name:'Bornite Bandits',c:'#c04be0'},
+ {id:'Ch',name:'Chalcopyrite & Co.',c:'#ffd21f'},
+ {id:'Cu',name:'Cuprite Collective',c:'#ef3b36'},
+ {id:'Ma',name:'Malachite Mining',c:'#12e0c0'}];
+const DATA=[
+ {id:'mag',name:'Magnetometer walk',cost:150,what:'Total magnetic field over the whole site, on north to south lines 2 m apart.'},
+ {id:'gpr',name:'Ground penetrating radar',cost:200,what:'Three west to east profiles, G1 to G3, from a 100 MHz antenna.'},
+ {id:'core',name:'Drill core log',cost:250,what:'One 10 m hole, logged by a geologist.'},
+ {id:'ert1',name:'ERT line E1',cost:300,what:'Resistivity section running south to north along x = 10 m.'},
+ {id:'ert2',name:'ERT line E2',cost:300,what:'Resistivity section running south to north along x = 20 m.'},
+ {id:'ert3',name:'ERT line E3',cost:300,what:'Resistivity section running south to north along x = 30 m.'},
+ {id:'ertall',name:'All three ERT lines',cost:700,what:'E1, E2 and E3 together, for $200 less than buying them one at a time.'},
+ {id:'seis',name:'Seismic line',cost:400,what:'One shallow reflection line from S to S′, with a 50 Hz source.'}];
+const ERT=[10,20,30], GPR=[10,20,30], owns=(b,id)=>b.includes(id)||/^ert\d/.test(id)&&b.includes('ertall');
+const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;return h>>>0};
+const rng=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gauss=r=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r());
+const cleanWord=w=>w.trim().toLowerCase().replace(/\s+/g,' ');
+const half=v=>Math.round(v*2)/2;
+/* The ground is worked out from the site word, so it is written down nowhere in the page. */
+function ground(word){
+ const r=rng(hash('ground3|'+cleanWord(word))),u=(a,b)=>half(a+(b-a)*r());
+ const a={x:r()<.5?u(14,16):u(24,26),y:10*(1+(r()*3|0))+u(-1.5,1.5),h:4,p:50,rad:2};let b,c,d;
+ const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+ do b={x:ERT[r()*3|0]+u(-1.5,1.5),y:u(6,34),h:2.5,p:45};while(dist(a,b)<13||dist(a,b)>22);
+ do c={x:u(5,35),y:u(5,35)};while(dist(a,c)<9||dist(b,c)<7);
+ /* the seismic line crosses the site at a slant, straight over the boulder */
+ let e;do{const t=(20+140*r())*Math.PI/180,dx=Math.cos(t),dy=Math.sin(t),k=[];for(const[p,v]of[[a.x,dx],[a.y,dy]])for(const w of[1,SITE-1])k.push((w-p)/v);const lo=Math.max(...k.filter(v=>v<0)),hi=Math.min(...k.filter(v=>v>0));e=[a.x+lo*dx,a.y+lo*dy,a.x+hi*dx,a.y+hi*dy].map(half);if(e[0]>e[2])e=[e[2],e[3],e[0],e[1]]}while(Math.hypot(e[2]-e[0],e[3]-e[1])<34||Math.abs(e[2]-e[0])<8||Math.abs(e[3]-e[1])<8);
+ return{ore:a,drum:b,core:c,seis:e};
+}
+const pot=(s,x,y)=>-s.p*s.h**3/((x-s.x)**2+(y-s.y)**2+s.h**2)**1.5;
+const V=(g,x,y)=>pot(g.ore,x,y)+pot(g.drum,x,y);
+/* i counts readings across all trips, so a page reload gives the same numbers. */
+const reading=(g,word,team,i,q,kit)=>V(g,q[2],q[3])-V(g,q[0],q[1])+NOISE[kit]*gauss(rng(hash(cleanWord(word)+'|'+team+'|'+i+'|'+q)));
+/* Results code: team, pin, purchases and electrode positions, packed and scrambled with the site word. */
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',B57=BigInt(ABC.length);
+function encode(word,s){
+ const L=[],put=(v,b)=>L.push([BigInt(v),BigInt(b)]),pt=(x,y)=>{put(half(x)*2,81);put(half(y)*2,81)};
+ put(s.team,5);pt(...s.pin);put(DATA.reduce((m,d,i)=>m|(s.bought.includes(d.id)?1<<i:0),0),256);put(s.trips.length,4);
+ for(const t of s.trips){put(t.kit,2);put(t.q.length,64);let p='0,0';for(const q of t.q){const k=q[0]+','+q[1];put(k===p?1:0,2);if(k!==p)pt(q[0],q[1]);pt(q[2],q[3]);p=k}}
+ let n=1n;while(L.length){const[v,b]=L.pop();n=n*b+v}
+ let by=[];while(n){by.unshift(Number(n&255n));n>>=8n}
+ const ck=hash(cleanWord(word)+by.join());by.push(ck&255,ck>>>8&255);
+ const r=rng(hash('code|'+cleanWord(word)));by=by.map(b=>b^Math.floor(r()*256));
+ let m=1n;for(const b of by)m=m<<8n|BigInt(b);let o='';while(m){o=ABC[Number(m%B57)]+o;m/=B57}
+ return'SP-'+TEAMS[s.team].id+'-'+o;
+}
+function decode(word,code){
+ try{
+ const mm=/^SP-(..)-(\w+)$/.exec(code.trim());if(!mm)return null;
+ let m=0n;for(const ch of mm[2]){const k=ABC.indexOf(ch);if(k<0)return null;m=m*B57+BigInt(k)}
+ let by=[];while(m>1n){by.unshift(Number(m&255n));m>>=8n}
+ const r=rng(hash('code|'+cleanWord(word)));by=by.map(b=>b^Math.floor(r()*256));
+ const c1=by.pop(),c0=by.pop(),ck=hash(cleanWord(word)+by.join());if((ck&255)!==c0||(ck>>>8&255)!==c1)return null;
+ let n=0n;for(const b of by)n=n<<8n|BigInt(b);
+ const get=b=>{const v=n%BigInt(b);n/=BigInt(b);return Number(v)},pt=()=>[get(81)/2,get(81)/2];
+ const s={team:get(5),pin:pt()},bits=get(256);s.bought=DATA.filter((d,i)=>bits>>i&1).map(d=>d.id);s.trips=[];
+ for(let k=get(4);k--;){const t={kit:get(2),q:[]};let p=[0,0];for(let j=get(64);j--;){if(!get(2))p=pt();t.q.push([...p,...pt()])}s.trips.push(t)}
+ return n===1n?s:null;
+ }catch(e){return null}
+}
+
+/* Map drawing, shared. North is up; the site is SITE metres on a side. */
+const lawn=(()=>{let c;return()=>{if(c)return c;c=document.createElement('canvas');c.width=c.height=1000;const g=c.getContext('2d'),r=rng(7);
+ g.fillStyle='#5f9138';g.fillRect(0,0,1000,1000);
+ for(let i=0;i<70;i++){const x=r()*1000,y=r()*1000,R=60+r()*140,q=g.createRadialGradient(x,y,0,x,y,R),k=r()<.5?'140,180,70':'45,95,40';q.addColorStop(0,`rgba(${k},.28)`);q.addColorStop(1,`rgba(${k},0)`);g.fillStyle=q;g.fillRect(x-R,y-R,2*R,2*R)}
+ g.lineWidth=1.6;const cs=['#4d7d2c','#79ab46','#568a33','#8dbb55','#3f6d28'];
+ for(let i=0;i<15000;i++){const x=r()*1000,y=r()*1000,h=5+r()*9;g.strokeStyle=cs[r()*5|0];g.globalAlpha=.55;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x,y-h*.6,x+(r()-.5)*8,y-h);g.stroke()}
+ g.globalAlpha=1;for(let i=0;i<90;i++){const x=r()*1000,y=r()*1000;g.fillStyle=r()<.6?'#f7f3dc':'#f3cf3a';for(let k=0;k<5;k++){g.beginPath();g.arc(x+2.6*Math.cos(k*1.257),y+2.6*Math.sin(k*1.257),1.7,0,7);g.fill()}}
+ return c}})();
+function siteMap(cv){
+ const w=cv.clientWidth,dpr=Math.min(3,window.devicePixelRatio||1);cv.width=cv.height=Math.round(w*dpr);
+ const g=cv.getContext('2d');g.scale(dpr,dpr);const m=w<420?26:34,s=(w-m-14)/SITE,X=x=>m+x*s,Y=y=>14+(SITE-y)*s;
+ g.fillStyle='#33251a';g.fillRect(0,0,w,w);g.drawImage(lawn(),X(0),Y(SITE),SITE*s,SITE*s);
+ const f=Math.max(13,Math.min(20,w/42));g.font=`600 ${f}px Overpass,sans-serif`;
+ for(let k=0;k<=SITE;k+=5){g.strokeStyle=k%10?'rgba(255,255,255,.16)':'rgba(255,255,255,.4)';g.lineWidth=1;g.beginPath();g.moveTo(X(k),Y(0));g.lineTo(X(k),Y(SITE));g.moveTo(X(0),Y(k));g.lineTo(X(SITE),Y(k));g.stroke();
+  if(k%10===0){g.fillStyle='#fff';g.textBaseline='middle';g.textAlign='right';g.fillText(k,m-6,Math.min(Y(k)+1,w-m-2));g.textBaseline='top';g.textAlign=k===SITE?'right':'center';g.fillText(k,k===SITE?X(k)+8:X(k),Y(0)+6)}}
+ return{g,s,X,Y,w,f,inv:e=>{const b=cv.getBoundingClientRect(),c=v=>Math.max(0,Math.min(SITE,half(v)));return[c((e.clientX-b.left-m)/s),c(SITE-(e.clientY-b.top-14)/s)]}};
+}
+/* M is a round flag, N is a square one. */
+function electrodes(M,qs,col,o={}){const{g,X,Y,s}=M,R=o.r||Math.max(4,s*.38);g.globalAlpha=o.a??1;
+ g.lineWidth=1.5;g.strokeStyle=col;g.setLineDash([3,4]);if(qs.length<=40)for(const q of qs){g.beginPath();g.moveTo(X(q[0]),Y(q[1]));g.lineTo(X(q[2]),Y(q[3]));g.globalAlpha=(o.a??1)*.5;g.stroke()}g.setLineDash([]);g.globalAlpha=o.a??1;
+ for(const q of qs){g.fillStyle=o.hollow?'rgba(255,255,255,.85)':col;g.strokeStyle=o.hollow?col:'#1b130c';g.lineWidth=o.hollow?2.5:1.5;g.beginPath();g.rect(X(q[0])-R,Y(q[1])-R,2*R,2*R);g.fill();g.stroke()}
+ for(const q of qs){g.fillStyle=o.hollow?'#fff':col;g.strokeStyle=o.hollow?col:'#1b130c';g.beginPath();g.arc(X(q[2]),Y(q[3]),R,0,7);g.fill();g.stroke()}g.globalAlpha=1}
+function pin(M,x,y,col,label){const{g,X,Y,w}=M,k=Math.max(13,w/42),a=X(x),b=Y(y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(a+k*.35,b,k*.6,k*.2,0,0,7);g.fill();
+ g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.moveTo(a,b);g.bezierCurveTo(a-k*.2,b-k*.9,a-k,b-k*1.1,a-k,b-k*1.9);g.arc(a,b-k*1.9,k,Math.PI,0);g.bezierCurveTo(a+k,b-k*1.1,a+k*.2,b-k*.9,a,b);g.stroke();g.fill();
+ g.font=`800 ${k}px Overpass,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col==='#ffd21f'||col==='#12e0c0'?'#1b130c':'#fff';g.fillText(label,a,b-k*1.82)}
+function dig(M,p,R){const{g,X,Y,s}=M,r=rng(3);g.fillStyle='#4a3322';g.strokeStyle='#2b1c11';g.lineWidth=3;g.beginPath();for(let i=0;i<=26;i++){const t=i/26*6.283,q=R*s*(i%26?1+.13*(r()-.5):1);g.lineTo(X(p.x)+q*Math.cos(t),Y(p.y)+q*Math.sin(t))}g.closePath();g.fill();g.stroke()}
+function boulder(M,p){const{g,X,Y,s}=M;dig(M,p,p.rad*1.5);const a=X(p.x),b=Y(p.y),R=p.rad*s;g.save();g.beginPath();[1,.93,1.04,.95,1.02,.9,1,.96,1.05].forEach((k,i)=>{const t=i/9*6.283;g.lineTo(a+R*k*Math.cos(t),b+R*k*Math.sin(t))});g.closePath();const q=g.createLinearGradient(a-R,b-R,a+R,b+R);q.addColorStop(0,'#ffb27a');q.addColorStop(.5,'#c96a35');q.addColorStop(1,'#6f3114');g.fillStyle=q;g.fill();g.clip();
+ g.fillStyle='#2f9d7c';for(const[x,y,r]of[[-.5,.35,.33],[.35,-.45,.24],[.55,.5,.3],[-.1,-.1,.13]]){g.beginPath();g.ellipse(a+x*R,b+y*R,r*R,r*R*.6,.6,0,7);g.fill()}g.restore()}
+function drum(M,p){const{g,X,Y,s}=M;dig(M,p,1.5);g.save();g.translate(X(p.x),Y(p.y));g.rotate(-.5);const w=1.9*s,h=1.25*s,q=g.createLinearGradient(0,-h/2,0,h/2);q.addColorStop(0,'#b0643a');q.addColorStop(.4,'#8a4526');q.addColorStop(1,'#4b2312');g.fillStyle=q;g.fillRect(-w/2,-h/2,w,h);g.fillStyle='#5d2c17';for(const x of[-.5,-.18,.14,.44])g.fillRect(x*w,-h/2-1,w*.06,h+2);g.restore()}
+function tag(M,x,y,t){const{g,X,Y,f,w}=M;g.font=`700 ${f}px Overpass,sans-serif`;const k=g.measureText(t).width+14,a=Math.max(4,Math.min(w-k-4,X(x)-k/2)),b=Y(y);g.fillStyle='#fff';g.fillRect(a,b,k,f+10);g.fillStyle='#1b130c';g.textAlign='left';g.textBaseline='middle';g.fillText(t,a+7,b+f/2+6)}
+/* Where every piece of existing data was collected. Bought data is drawn solid. */
+function dataMap(M,g,bought=[]){const{g:q,X,Y,s,f}=M,w=Math.max(2.5,s*.22);
+ q.fillStyle='rgba(27,19,12,.28)';q.fillRect(X(0),Y(SITE),SITE*s,SITE*s);
+ q.strokeStyle='rgba(255,255,255,.45)';q.lineWidth=owns(bought,'mag')?2:1;q.setLineDash(owns(bought,'mag')?[]:[2,4]);for(let x=0;x<=SITE;x+=2){q.beginPath();q.moveTo(X(x),Y(0));q.lineTo(X(x),Y(SITE));q.stroke()}
+ const L=[],line=(id,a,b,c,d,col)=>{q.lineWidth=w+3;q.strokeStyle='#1b130c';q.setLineDash([]);const go=()=>{q.beginPath();q.moveTo(X(a),Y(b));q.lineTo(X(c),Y(d));q.stroke()};if(owns(bought,id))go();q.lineWidth=w;q.strokeStyle=col;if(!owns(bought,id))q.setLineDash([w*3,w*2]);go();q.setLineDash([])};
+ const lab=(x,y,t,col)=>L.push(()=>{q.font=`800 ${f}px Overpass,sans-serif`;q.textAlign='center';q.textBaseline='middle';const k=q.measureText(t).width+10;q.fillStyle=col;q.strokeStyle='#1b130c';q.lineWidth=1.5;q.fillRect(X(x)-k/2,Y(y)-f*.7,k,f*1.4);q.strokeRect(X(x)-k/2,Y(y)-f*.7,k,f*1.4);q.fillStyle='#1b130c';q.fillText(t,X(x),Y(y)+1)});
+ GPR.forEach((y,i)=>{line('gpr',0,y,SITE,y,'#7fd4ff');lab(2,y,'G'+(i+1),'#7fd4ff')});
+ ERT.forEach((x,i)=>{line('ert'+(i+1),x,0,x,SITE,'#ffb13d');lab(x,38,'E'+(i+1),'#ffb13d')});
+ const e=g.seis;line('seis',...e,'#ff9ad5');lab(e[0],e[1],'S','#ff9ad5');lab(e[2],e[3],'S′','#ff9ad5');
+ q.fillStyle=owns(bought,'core')?'#fff':'#eadfc9';q.strokeStyle='#1b130c';q.lineWidth=2;const R=Math.max(6,s*.5);q.beginPath();q.arc(X(g.core.x),Y(g.core.y),R,0,7);q.fill();q.stroke();q.fillStyle='#1b130c';q.beginPath();q.arc(X(g.core.x),Y(g.core.y),R*.4,0,7);q.fill();lab(g.core.x,g.core.y-2,'Core','#fff');
+ for(const f of L)f()}
+
+const $=i=>document.getElementById(i),usd=n=>'$'+n.toLocaleString('en-US');
+let S=null,G=null,view=0,ticket='',tap=null;
+const D={nx:'',ny:'',mx:'',my:'',px:'',py:''},F=Object.keys(D);
+const key=(w,t)=>'spgame2|'+w+'|'+t,ls=(k,v)=>{try{return v===undefined?JSON.parse(localStorage.getItem(k)):localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const save=()=>{for(const f of F)D[f]=$(f).value;if(S){S.draft={...D};ls(key(S.word,S.team),S);ls('spgame2|last',{word:S.word,team:S.team})}};
+const readings=()=>S.trips.reduce((n,t)=>n+t.q.length,0);
+const money=()=>BUDGET-S.kit*COST_KIT-DATA.reduce((n,d)=>n+(S.bought.includes(d.id)?d.cost:0),0)-S.trips.length*COST_TRIP-readings()*COST_READ;
+/* MATLAB style lists: commas, spaces, brackets and a:step:b */
+function vec(s){const o=[];for(const t of s.replace(/[\[\]();,]/g,' ').trim().split(/\s+/)){if(!t)continue;const p=t.split(':').map(Number);if(p.some((v,i)=>!isFinite(v)||t.split(':')[i]===''))return null;
+ if(p.length===1)o.push(p[0]);else{const[a,d,b]=p.length===3?p:[p[0],1,p[1]];if(p.length>3||!d||(b-a)/d<0||(b-a)/d>200)return null;for(let i=0;i<=(b-a)/d+1e-9;i++)o.push(a+i*d)}}return o}
+function plan(){const v=['nx','ny','mx','my'].map(i=>vec($(i).value)),nm=['N x','N y','M x','M y'];if(v.every(a=>a&&!a.length))return{q:[]};
+ for(let i=0;i<4;i++){if(!v[i])return{q:[],e:`I can't read ${nm[i]}. Use numbers separated by commas.`};if(!v[i].length)return{q:[],e:`${nm[i]} is empty. Every reading needs an N and an M.`};
+  const b=v[i].find(a=>a<0||a>SITE);if(b!==undefined)return{q:[],e:`${nm[i]} has ${b}, which is off the site. Stay between 0 and ${SITE}.`};v[i]=v[i].map(half)}
+ const n=Math.max(...v.map(a=>a.length)),bad=v.findIndex(a=>a.length!==1&&a.length!==n);if(bad>=0)return{q:[],e:`The lists don't match: ${v.map((a,i)=>nm[i]+' has '+a.length).join(', ')}.`};
+ const q=Array.from({length:n},(_,i)=>v.map(a=>a.length===1?a[0]:a[i]));if(q.some(a=>a[0]===a[2]&&a[1]===a[3]))return{q,e:'One reading has N and M in the same hole, so it would only measure noise.'};return{q}}
+function draw(){if(!S)return;const M=siteMap($('map')),c=TEAMS[S.team].c;if(view)dataMap(M,G,S.bought);for(const t of S.trips)electrodes(M,t.q,c);if(!S.pin&&!S.locked&&S.trips.length<MAX_TRIPS)electrodes(M,plan().q,'#1b130c',{hollow:1});
+ const p=S.pin||[$('px').value,$('py').value].map(v=>v.trim()===''?NaN:+v);if(p.every(v=>v>=0&&v<=SITE)){if(!S.pin)M.g.globalAlpha=.75;pin(M,p[0],p[1],c,TEAMS[S.team].id);M.g.globalAlpha=1}}
+const MT=['Squares are N, circles are M. Hollow ones are planned, solid ones are measured. Distances are in metres, x to the east and y to the north.','Where other companies have already worked. E1 to E3 are ERT lines, G1 to G3 are radar lines, S to S′ is the seismic line, and the thin lines are the mag walk. Dashed means you haven\'t bought it.'];
+function show(v){view=v;$('v0').setAttribute('aria-pressed',!v);$('v1').setAttribute('aria-pressed',!!v);$('mapt').textContent=MT[v];draw()}
+function check(){const p=plan(),n=p.q.length,cost=COST_TRIP+n*COST_READ,ok=n&&!p.e&&cost<=money();$('pm').className=p.e||n&&!ok?'err':'';
+ $('pm').textContent=p.e||(!n?`Each trip costs ${usd(COST_TRIP)} plus ${usd(COST_READ)} a reading.`:ok?`${n} reading${n>1?'s':''}, leaving you ${usd(money()-cost)}.`:`${n} readings would cost ${usd(cost)}, and you have ${usd(money())}.`);
+ $('go').disabled=!ok;disarm($('go'));$('go').textContent=ok?`Drive out and measure, ${usd(cost)}`:'Drive out and measure';draw()}
+/* Spending takes two presses, since it can't be undone. */
+function disarm(b){b.classList.remove('arm');clearTimeout(b.tm)}
+function twice(b,t,f){if(b.classList.contains('arm')){disarm(b);f();return}const old=b.textContent;b.classList.add('arm');b.textContent=t;b.tm=setTimeout(()=>{disarm(b);b.textContent=old},5000)}
+function render(){const T=TEAMS[S.team],m=money(),left=MAX_TRIPS-S.trips.length,over=!!S.pin;$('hd').style.background=T.c;$('hn').textContent=T.name;$('hm').textContent=usd(m);$('ht').textContent=left;$('hr').textContent=readings();$('reset').hidden=S.word!=='practice';
+ const shut=over||!!S.locked;$('shop').hidden=shut;$('plan').hidden=shut||!left||m<COST_TRIP+COST_READ;$('ph').textContent=`Plan trip ${S.trips.length+1} of ${MAX_TRIPS}`;
+ $('tk').hidden=!ticket;$('tk').textContent=ticket;
+ const it=(id,n,c,w,got)=>`<div class="item"><h3>${n}</h3>${got?`<span class="got">${got}</span>`:`<button class="alt" data-buy="${id}" ${c>m?'disabled':''}>${usd(c)}</button>`}<p>${w}</p></div>`;
+ $('items').innerHTML=it('kit','New electrodes and a better meter',COST_KIT,`The van set is old. The porous tips have dried out and the pair no longer agrees with itself, so each reading is good to ±${NOISE[0]} mV. The set from the lab is kept wet and matched, and reads to ±${NOISE[1]} mV (one standard deviation).`,S.kit?'In the van':'')+`<h3 style="padding-top:8px">Data other companies will sell you</h3><p style="font-size:15px">Press Existing data above the map to see where each one was collected.</p>`+DATA.filter(d=>d.id!=='ertall'||!S.bought.some(b=>/^ert\d/.test(b))).map(d=>it(d.id,d.name,d.cost,d.what,owns(S.bought,d.id)?'Bought':'')).join('');
+ let i=0,h='';S.trips.forEach((t,k)=>{for(const q of t.q)h+=`<tr><td>${k+1}</td><td>${q[0]}, ${q[1]}</td><td>${q[2]}, ${q[3]}</td><td>${reading(G,S.word,S.team,i++,q,t.kit).toFixed(1).replace(/^-0\.0$/,'0.0').replace('-','−')}</td></tr>`});$('rows').innerHTML=h;$('log').hidden=!h;
+ $('pinform').hidden=over;$('done').hidden=!over;if(over){$('pp').textContent=`x ${S.pin[0]}, y ${S.pin[1]}`;$('code').textContent=encode(S.word,S)}
+ check()}
+function open(word,team){S=ls(key(word,team))||{word,team,kit:0,bought:[],trips:[],pin:null};G=ground(word);ticket='';for(const f of F)$(f).value=S.draft?.[f]??'';$('login').hidden=true;$('game').hidden=false;show(0);scrollTo(0,0);save();render()}
+$('bud').textContent=usd(BUDGET);$('tl').innerHTML=TEAMS.map((t,i)=>`<label><input type="radio" name="team" id="t${i}" value="${i}"><i class="dot" style="background:${t.c}"></i>${t.name.replace('&','&amp;')}</label>`).join('');
+$('lf').addEventListener('submit',e=>{e.preventDefault();const w=cleanWord($('word').value),t=document.querySelector('[name=team]:checked');$('le').hidden=!!(w&&t);$('le').textContent=!w?'Type the site word first.':'Choose your team.';if(w&&t)open(w,+t.value)});
+$('out').addEventListener('click',()=>{save();S=null;ls('spgame2|last',null);$('game').hidden=true;$('login').hidden=false});
+$('reset').addEventListener('click',()=>twice($('reset'),'Press again to reset',()=>{const{word,team}=S;$('reset').textContent='Reset practice';ls(key(word,team),null);open(word,team)}));
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(!b)return;const id=b.dataset.buy;twice(b,'Buy it?',()=>{const d=DATA.find(d=>d.id===id);if((d?d.cost:COST_KIT)>money()||owns(S.bought,id))return;if(id==='kit'){S.kit=1;ticket=''}else{S.bought.push(id);ticket=`Show this to your instructor to collect your printout: ${d.name}, bought by ${TEAMS[S.team].name}.`}save();render()})});
+$('go').addEventListener('click',()=>twice($('go'),'Press again to go. You can\'t change it after.',()=>{const p=plan();if(p.e||!p.q.length||S.trips.length>=MAX_TRIPS||COST_TRIP+p.q.length*COST_READ>money())return check();S.trips.push({kit:S.kit,q:p.q});ticket='';for(const f of['nx','ny','mx','my'])$(f).value='';save();render();$('log').scrollIntoView({block:'nearest'})}));
+for(const f of F)$(f).addEventListener('input',()=>{save();f[0]==='p'?draw():check()});
+$('v0').addEventListener('click',()=>show(0));$('v1').addEventListener('click',()=>show(1));
+$('map').addEventListener('click',e=>{if(!S||S.pin)return;const[x,y]=siteMap($('map')).inv(e);$('px').value=x;$('py').value=y;save();draw()});
+$('place').addEventListener('click',()=>{const p=[$('px').value,$('py').value].map(v=>v.trim()===''?NaN:+v),ok=p.every(v=>v>=0&&v<=SITE);$('pe').hidden=ok;$('pe').textContent=`Give an x and a y between 0 and ${SITE}.`;if(ok)twice($('place'),'Press again to finish fieldwork',()=>{$('place').textContent='Place our pin';S.pin=p.map(half);save();render()})});
+$('move').addEventListener('click',()=>{S.pin=null;S.locked=1;save();render()});
+$('copy').addEventListener('click',()=>navigator.clipboard.writeText($('code').textContent).then(()=>$('cm').textContent='Copied',()=>{getSelection().selectAllChildren($('code'));$('cm').textContent='Select the code and copy it by hand'}));
+const mro=new ResizeObserver(draw);mro.observe($('map'));document.fonts?.ready.then(draw);
+window.claude?.hot?.snapshot(()=>S?{word:S.word,team:S.team,S}:{});
+const boot=d=>{if(d?.S)ls(key(d.word,d.team),d.S);const l=d?.S?d:ls('spgame2|last');if(l)open(l.word,l.team)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}</script></body></html>
